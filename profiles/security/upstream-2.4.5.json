@@ -1,7 +1,8 @@
 {
   "schema_version": 1,
   "profile": "upstream-2.4.5-alma10-x86_64",
-  "checked_at": "2026-11-16T09:08:44Z",
+  "checked_at": "2026-12-30T02:57:31Z",
+  "revalidation": "Refetched the publisher advisory and both source archives over HTTPS. All three SHA-256 digests matched the originally reviewed inputs. Original capture dates retained. Scope unchanged.",
   "fetch_status": "ok",
   "qualification": "source-dispositions-only",
   "scope": "All 25 CVEs in OXDC-ADV-2026-0003, plus the earlier CVE fixes recorded since the 2.3.21 baseline in the signed core/Pigeonhole NEWS files. This is not an exhaustive historical CVE catalog.",
