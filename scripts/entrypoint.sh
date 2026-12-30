@@ -11,6 +11,7 @@ if [[ "${CHATMAIL_SOURCE_SNAPSHOT:-0}" != 1 ]]; then
     SOURCE_REVISION=$(git -c "safe.directory=${PROJECT_DIR}" -C "${PROJECT_DIR}" rev-parse HEAD)
   fi
   [[ "${SOURCE_REVISION}" =~ ^[0-9a-f]{40}$ ]] || reject 'source revision is not a full Git object ID'
+  mkdir -p /work
   snapshot=$(mktemp -d /work/chatmail-source.XXXXXX)
   for input in scripts rpm patches tests examples docs target.env Dockerfile Dockerfile.lab README.md; do
     cp -a "${PROJECT_DIR}/${input}" "${snapshot}/${input}"

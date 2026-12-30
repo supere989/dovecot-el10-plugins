@@ -42,7 +42,10 @@ and all real runtime tests use `--network none`.
 
 After native suites and packaging pass, build `Dockerfile.runtime-lab` with the
 runtime toolchain as `BASE`. It prepares exact signed/hashed Alma 2.3 controls
-and Python dependencies before testing. Run `scripts/lab-runtime24.sh` with the
+and Python dependencies before testing. The frozen `2.3.21-19.el10_2.8` controls
+provide the historical compression and storage baseline. The latest Alma vendor
+addon has its own runtime suite with the exact core and Pigeonhole RPMs selected
+in `target.env`. Run `scripts/lab-runtime24.sh` with the
 native source at `/project:ro`, reviewed relay integration source at `/relay:ro`,
 artifacts at `/artifacts`, `ARTIFACT_DIR=/artifacts`, and
 `CHATMAIL_ISOLATED_LAB=1`. The script installs the dependency-checked private
@@ -51,8 +54,8 @@ the RPM, and checks that Alma's stock push library is unchanged.
 
 The synthetic suite checks actual TLS 1.3 IMAP login, Lua/HTTP provisioning,
 wrong passwords and standard-user precedence, concurrent registration, failed
-policy/backend reads, LMTP, the deployed notification hook, real metadata and
-last-login services, multiple device tokens, durable notification retry,
+policy/backend reads, LMTP, the selected relay tree's notification hook, real
+metadata and last-login services, multiple device tokens, durable notification retry,
 gzip/quota/message-size policy, bounded LIST/THREAD/compression probes, and
 2.3-to-2.4 storage transition. The compression reset check must independently
 decompress the second repeated FETCH response; a 2.3 control demonstrates that

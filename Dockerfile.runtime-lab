@@ -1,7 +1,8 @@
 ARG BASE
 FROM ${BASE}
 # Prepare signed dependencies before the real test runs with --network none.
-# The control RPMs are pinned to the AlmaLinux 10.2 archive.
+# Freeze the historical AlmaLinux control for the compression and storage
+# regression. The current vendor addon uses target.env and Dockerfile.lab.
 RUN dnf -y --setopt=gpgcheck=1 install python3-requests python3-filelock python3-psutil python3-iniconfig python3-jinja2 openssl \
     && mkdir /lab-fixture \
     && fixture_base=https://vault.almalinux.org/10.2/AppStream/x86_64/os/Packages \

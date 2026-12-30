@@ -137,6 +137,12 @@ class Contracts(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
 
     def test_installed_relink_receives_exact_rpm_architecture(self):
+        target = next(
+            line.removeprefix("DOVECOT_NVR=")
+            for line in (ROOT / "target.env").read_text().splitlines()
+            if line.startswith("DOVECOT_NVR=")
+        )
+        name, version, release = target.rsplit("-", 2)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             fake_make, record = root / "make", root / "command.txt"
@@ -163,9 +169,9 @@ class Contracts(unittest.TestCase):
             self.assertEqual(
                 record.read_text().splitlines(),
                 [
-                    "dovecot",
-                    "2.3.21",
-                    "19.el10_2.8",
+                    name,
+                    version,
+                    release,
                     "x86_64",
                     "-C",
                     "/prepared tree",

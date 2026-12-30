@@ -2,12 +2,11 @@
 
 This repository builds the Lua notification modules omitted from AlmaLinux's
 Dovecot packages. The reviewed candidate in `target.env` is
-`dovecot-2.3.21-19.el10_2.8`, with the matching signed Alma core and Pigeonhole
-packages retained alongside the addon. It preserves the deployed chatmaild 0.2
-notification hook. This addon preserves chatmaild 0.2. A separate coherent
-upstream 2.4 runtime under `/opt/chatmail-dovecot` provides the full security
-migration candidate with matching native Lua modules and a version-specific
-relay 1.13 authentication/configuration profile.
+`dovecot-2.3.21-22.el10_3`, with the matching signed Alma core and Pigeonhole
+packages selected for the addon build. It preserves the deployed chatmaild 0.2
+notification hook. The separate upstream 2.4 runtime under
+`/opt/chatmail-dovecot` provides the full security migration candidate with
+matching native Lua modules and a version-specific relay configuration.
 
 The addon now selects a private LMTP module directory instead of overwriting a
 library owned by Alma's core RPM. This changes activation and is **not a drop-in

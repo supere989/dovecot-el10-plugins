@@ -25,6 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RELAY = Path(os.environ.get("RELAY_SOURCE", "/relay"))
+PUSH_HOOK = "cmdeploy/src/cmdeploy/dovecot/push_notification.lua"
 sys.path[:0] = [str(RELAY / "chatmaild/src"), str(RELAY / "cmdeploy/src")]
 from chatmaild.config import read_config, write_initial_config
 from chatmaild.doveauth import encrypt_password
@@ -80,12 +81,12 @@ class PushHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         token = self.rfile.read(int(self.headers["Content-Length"]))
         with self.server.lock:
-            self.server.attempts.append(token)
             status = (
                 503
                 if self.server.failing
                 else (410 if token in self.server.invalid else 200)
             )
+            self.server.attempts.append((token, status))
             if status == 200:
                 self.server.completed.append(token)
         self.send_response(status)
@@ -372,6 +373,8 @@ def main():
     mailroot.chmod(0o700)
     config_path = root / "chatmail.ini"
     http_port, imaps_port, push_port = port(), port(), port()
+    disabled_dynamic = f"disabled001@{DOMAIN}"
+    disabled_standard = f"disabled002@{DOMAIN}"
     write_initial_config(
         config_path,
         DOMAIN,
@@ -381,6 +384,7 @@ def main():
             "max_load_1m": "100000",
             "min_available_memory": "0M",
             "min_free_disk_space": "0M",
+            "disabled_usernames": "disabled001 disabled002",
         },
     )
     os.chown(config_path, 0, 5000)
@@ -508,18 +512,18 @@ def main():
         (standard_dir / "password").write_text(encrypt_password(shadow_secret))
         os.chown(standard_dir, 5000, 5000)
         os.chown(standard_dir / "password", 5000, 5000)
+        static_hash = encrypt_password(standard_secret)
         Path(paths.standard_users).write_text(
-            f"{standard_user}:{encrypt_password(standard_secret)}:5000:5000::{standard_dir}::\n"
+            f"{standard_user}:{static_hash}:5000:5000::{standard_dir}::\n"
+            f"{disabled_standard}:{static_hash}:5000:5000::{mailroot / disabled_standard}::\n"
         )
         os.chown(paths.standard_users, 0, 5000)
         Path(paths.standard_users).chmod(0o640)
         rendered = render(config, paths)
         for name, content in rendered.items():
             (native / name).write_text(content)
-        shutil.copy2(
-            ROOT / "tests/fixtures/push_notification.lua",
-            native / "push_notification.lua",
-        )
+        installed_hook = native / "push_notification.lua"
+        shutil.copy2(RELAY / PUSH_HOOK, installed_hook)
         with (native / "dovecot.conf").open("a") as conf:
             conf.write(
                 f"\nlog_path = {native}/dovecot.log\ninfo_log_path = {native}/dovecot.log\n"
@@ -670,6 +674,19 @@ def main():
         checks.append(
             "real Lua/HTTP new-user auth, wrong passwords, foreign-domain and standard-user precedence"
         )
+        for user, secret in (
+            (disabled_dynamic, auth_secret),
+            (disabled_standard, standard_secret),
+        ):
+            try:
+                with login(user, secret):
+                    pass
+            except imaplib.IMAP4.error:
+                pass
+            else:
+                raise AssertionError("disabled account authenticated")
+            assert not (mailroot / user).exists()
+        checks.append("disabled usernames refuse registration and standard-user login")
         policy = Path(paths.standard_users)
         policy_bytes = policy.read_bytes()
         for policy_index, mode in enumerate(("missing", "unreadable", "malformed"), 1):
@@ -781,7 +798,7 @@ def main():
         ).startswith("250")
         time.sleep(0.3)
         assert len(push.completed) == completed
-        checks.append("deployed Lua MessageNew hook preserves self-message suppression")
+        checks.append("relay Lua MessageNew hook preserves self-message suppression")
         before_counts = {token: push.completed.count(token) for token in tokens}
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
             replies = list(
@@ -800,12 +817,14 @@ def main():
         assert lmtp(paths.lmtp_socket, users[1]).startswith("250")
         pending = mailroot / "pending_notifications"
         wait(
-            lambda: any(
-                path.is_file() and not path.name.endswith(".tmp")
-                for path in pending.iterdir()
+            lambda: (
+                (tokens[3], 503) in push.attempts
+                and any(
+                    path.is_file() and not path.name.endswith(".tmp")
+                    for path in pending.iterdir()
+                )
             )
         )
-        attempts_before = len(push.attempts)
         push.failing = False
         wait(
             lambda: (
@@ -814,7 +833,6 @@ def main():
             ),
             seconds=12,
         )
-        assert len(push.attempts) >= attempts_before
         checks.append(
             "notification HTTP failure retains durable queue and recovers through real worker retries"
         )
@@ -907,6 +925,19 @@ def main():
         checks.append(
             "separate pre-write recovery copy restores under 2.3 without rewinding newly accepted mail"
         )
+        relay_sources = {
+            name: digest((RELAY / name).read_bytes())
+            for name in (
+                "cmdeploy/src/cmdeploy/runtime24.py",
+                "cmdeploy/src/cmdeploy/dovecot/dovecot24.conf.j2",
+                "cmdeploy/src/cmdeploy/dovecot/auth24.lua.j2",
+                "chatmaild/src/chatmaild/doveauth.py",
+                "chatmaild/src/chatmaild/metadata.py",
+                "chatmaild/src/chatmaild/notifier.py",
+                "chatmaild/src/chatmaild/lastlogin.py",
+            )
+        }
+        relay_sources[PUSH_HOOK] = digest(installed_hook.read_bytes())
         receipt = {
             "passed": len(checks),
             "checks": checks,
@@ -915,18 +946,7 @@ def main():
             "production_ready": False,
             "profile": PROFILE["profile"],
             "relay_oid": relay_oid,
-            "relay_profile_sources": {
-                name: digest((RELAY / name).read_bytes())
-                for name in (
-                    "cmdeploy/src/cmdeploy/runtime24.py",
-                    "cmdeploy/src/cmdeploy/dovecot/dovecot24.conf.j2",
-                    "cmdeploy/src/cmdeploy/dovecot/auth24.lua.j2",
-                    "chatmaild/src/chatmaild/doveauth.py",
-                    "chatmaild/src/chatmaild/metadata.py",
-                    "chatmaild/src/chatmaild/notifier.py",
-                    "chatmaild/src/chatmaild/lastlogin.py",
-                )
-            },
+            "relay_profile_sources": relay_sources,
             "contracts": {
                 name: True
                 for name in (

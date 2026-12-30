@@ -64,6 +64,7 @@ class Intake(unittest.TestCase):
             load("prepare-candidate").candidate_identity(records)
 
     def test_generated_workspace_is_private_hashed_and_unpromoted(self):
+        reviewed_target = (ROOT / "target.env").read_text()
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "candidate"
             context = load("prepare-candidate").prepare(
@@ -77,7 +78,7 @@ class Intake(unittest.TestCase):
                 context["built"] or context["tested"] or context["promoted"]
             )
             self.assertIn("20.el10_3.1", (output / "target.diff").read_text())
-            self.assertIn("19.el10_2.8", (ROOT / "target.env").read_text())
+            self.assertEqual((ROOT / "target.env").read_text(), reviewed_target)
             (output / "scripts/common.sh").write_text("edited after detection")
             with self.assertRaisesRegex(ValueError, "edited"):
                 load("read-candidate-context").validate(output, context["target_nvr"])
