@@ -1,0 +1,27 @@
+[Unit]
+Description=Audit the locally staged signed Chatmail runtime
+
+[Service]
+Type=oneshot
+User=root
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=TMPDIR=/var/lib/chatmail-runtime-intake/rpm-audit
+ExecStart=/usr/bin/python3 -B /opt/chatmail-runtime-intake/scripts/runtime_intake.py /var/lib/chatmail-runtime-candidates/current /etc/chatmail-runtime-intake/release.asc /etc/chatmail-runtime-intake/identity.json
+StateDirectory=chatmail-runtime-intake
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=170s
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes

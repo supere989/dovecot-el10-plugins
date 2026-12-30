@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule signed Chatmail runtime reports
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*-*-* 03:30:00 UTC
+RandomizedDelaySec=600
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -103,11 +103,41 @@ cmdeploy-runtime-audit --profile upstream-2.4.5-alma10-x86_64 \
   --output artifacts/runtime24/security-audit.json
 ```
 
-The package is unsigned and the profile is unpromoted. Full EL10 deployment,
-package signing, service/SELinux acceptance, live storage migration, current
-backups and exact rollback remain explicit production gates. No candidate
-workflow sets them true. The legacy updater remains a publication hazard until
-separately migrated; do not publish into its `dovecot-*` release namespace.
+### Sign and verify the exact runtime package
+
+Native builds produce an unsigned candidate. Use the dedicated release signing
+key in an isolated GnuPG home with the agent already unlocked. Obtain the
+passphrase through KWallet. Keep the public key and the independently approved
+full primary fingerprint available to staging and production verifiers. The
+source archive signer and the RPM release signer are separate identities.
+
+```bash
+python3 -B scripts/sign-runtime.py sign \
+  --artifacts "$reviewed_unsigned_bundle" --output "$fresh_signed_bundle" \
+  --public-key "$release_public_key" --fingerprint "$release_primary_fingerprint"
+python3 -B scripts/sign-runtime.py verify \
+  --artifacts "$fresh_signed_bundle" \
+  --public-key "$release_public_key" --fingerprint "$release_primary_fingerprint"
+```
+
+Signing needs `rpmsign`, `rpmkeys`, `rpm` and `gpg`. Verification uses only
+the armored public key. The signing stage preserves the original manifest and
+RPM, then checks that the main RPM header and payload have the same bytes
+after signing. The signed manifest carries both original digests and the
+release signer. The receipt verifies the exact signed bytes in a temporary
+RPM database that contains only the pinned primary and its subkeys.
+
+Run the lab again with the signed output directory as `ARTIFACT_DIR`.
+Supply the independently approved key using `CHATMAIL_RUNTIME_RELEASE_KEY`
+and `CHATMAIL_RUNTIME_RELEASE_FINGERPRINT`. The lab verifies the signature
+before installing the candidate and records the verification digest with
+the runtime receipts. Signing uses the existing build counters and records
+failures in the build ledger without exposing key material.
+
+Full EL10 deployment, service and SELinux acceptance, mobile push, live
+storage migration, recoverable backups and the exact artifact promotion
+remain separate. The legacy updater can consume `dovecot-*` release tags.
+Keep the signed candidate in private staging until the updater is migrated.
 
 ## Faster point-release intake
 
